@@ -12,7 +12,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class ResumeVariant extends Model
 {
-    protected $fillable = ['name', 'category', 'description', 'html', 'resume_model', 'recommendations'];
+    protected $fillable = ['name', 'category', 'description', 'job_description', 'html', 'resume_model', 'recommendations'];
+
+    /** Tamanho máximo da descrição de vaga colada (um anúncio longo cabe com folga). */
+    public const JOB_DESCRIPTION_MAX = 20000;
 
     protected function casts(): array
     {
@@ -24,10 +27,21 @@ class ResumeVariant extends Model
         return $this->belongsTo(User::class);
     }
 
-    /** O alvo da variação, no formato que a IA usa para comparar (como se fosse uma vaga). */
+    /**
+     * O alvo da variação, no formato que a IA usa para comparar (como se fosse uma vaga).
+     * Com a descrição de uma vaga colada, o alvo é essa vaga; sem ela, o foco que a pessoa deu.
+     */
     public function asTarget(): JobPosting
     {
         $focus = trim(($this->category ? $this->category.' — ' : '').$this->name);
+
+        if (filled($this->job_description)) {
+            return new JobPosting([
+                'title' => $focus,
+                'description' => trim($this->job_description)
+                    .($this->description ? "\n\nO que a pessoa quer destacar: ".$this->description : ''),
+            ]);
+        }
 
         return new JobPosting([
             'title' => $focus,

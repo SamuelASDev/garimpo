@@ -76,6 +76,11 @@
                     <textarea name="description" rows="2" maxlength="300" placeholder="Ex.: vagas júnior de back-end; destacar Laravel, APIs REST e MySQL" class="mt-1 w-full rounded-lg border-gray-300 text-sm">{{ old('description') }}</textarea>
                     <x-input-error :messages="$errors->get('description')" />
                 </label>
+                <label class="block sm:col-span-2">
+                    <span class="font-medium text-gray-800">Descrição da vaga <span class="text-gray-400 font-normal">(opcional: cole o anúncio inteiro de uma vaga, mesmo de fora do Garimpo, e a IA usa como alvo)</span></span>
+                    <textarea name="job_description" rows="4" maxlength="{{ \App\Models\ResumeVariant::JOB_DESCRIPTION_MAX }}" placeholder="Cole aqui o texto da vaga: atividades, requisitos, diferenciais..." class="mt-1 w-full rounded-lg border-gray-300 text-sm">{{ old('job_description') }}</textarea>
+                    <x-input-error :messages="$errors->get('job_description')" />
+                </label>
                 <fieldset class="sm:col-span-2">
                     <span class="font-medium text-gray-800">Começar a partir de</span>
                     <div class="mt-1 flex flex-wrap gap-4">

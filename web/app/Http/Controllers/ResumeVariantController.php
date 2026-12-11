@@ -41,6 +41,7 @@ class ResumeVariantController extends Controller
             'name' => $data['name'],
             'category' => $data['category'] ?? null,
             'description' => $data['description'] ?? null,
+            'job_description' => $data['job_description'] ?? null,
             'html' => $html,
             'resume_model' => $user->resume_model, // fica no modelo de agora, mesmo se a pessoa trocar depois
         ]);
@@ -89,6 +90,7 @@ class ResumeVariantController extends Controller
             'name' => ['required', 'string', 'max:80'],
             'category' => ['nullable', 'string', 'max:40'],
             'description' => ['nullable', 'string', 'max:300'],
+            'job_description' => ['nullable', 'string', 'max:'.ResumeVariant::JOB_DESCRIPTION_MAX],
         ];
     }
 

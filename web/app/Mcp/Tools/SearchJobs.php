@@ -21,14 +21,17 @@ class SearchJobs extends Tool
             'area' => ['nullable', 'string'],
             'tech' => ['nullable', 'string'],
             'remote' => ['nullable', 'boolean'],
+            'mode' => ['nullable', 'string'],
+            'city' => ['nullable', 'string', 'max:60'],
+            'state' => ['nullable', 'string', 'size:2'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
 
         $jobs = JobPosting::filter($filters)->latest('posted_at')->limit($filters['limit'] ?? 20)
-            ->get(['id', 'title', 'company', 'location', 'remote', 'seniority', 'area', 'techs', 'skills', 'url', 'posted_at']);
+            ->get(['id', 'title', 'company', 'location', 'remote', 'work_mode', 'seniority', 'area', 'techs', 'skills', 'url', 'posted_at']);
 
         return Response::json($jobs->map(fn (JobPosting $j): array => [
-            ...$j->only(['id', 'title', 'company', 'location', 'remote', 'seniority', 'area', 'techs', 'skills', 'url']),
+            ...$j->only(['id', 'title', 'company', 'location', 'remote', 'work_mode', 'seniority', 'area', 'techs', 'skills', 'url']),
             'posted_at' => $j->posted_at?->toDateString(),
         ]));
     }
@@ -41,6 +44,9 @@ class SearchJobs extends Tool
             'area' => $schema->string()->enum(array_keys(JobClassifier::AREAS)),
             'tech' => $schema->string()->description('Tecnologia exata, ex.: PHP, React, AWS'),
             'remote' => $schema->boolean()->description('Só vagas remotas'),
+            'mode' => $schema->string()->enum(array_keys(JobClassifier::WORK_MODES))->description('Modalidade: remoto, hibrido ou presencial'),
+            'city' => $schema->string()->description('Cidade, ex.: São Paulo'),
+            'state' => $schema->string()->description('UF com 2 letras, ex.: SP'),
             'limit' => $schema->integer()->description('Máximo de vagas (padrão 20, máx. 50)'),
         ];
     }
