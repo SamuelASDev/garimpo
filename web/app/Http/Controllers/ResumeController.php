@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ResumeModel;
 use App\Models\Resume;
 use App\Models\ResumeTailoring;
 use App\Services\AiWriter;
 use App\Services\AtsMatcher;
 use App\Services\ResumeTemplate;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ResumeController extends Controller
@@ -36,11 +39,20 @@ class ResumeController extends Controller
         ]);
     }
 
+    /** Troca o modelo: muda o currículo principal e vale para os próximos; os que já existem ficam como foram feitos. */
+    public function model(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['resume_model' => ['required', Rule::enum(ResumeModel::class)]]);
+        $request->user()->forceFill($data)->save();
+
+        return back()->with('status', 'Modelo de currículo alterado.');
+    }
+
     public function edit(Request $request, ResumeTemplate $template): View
     {
         $resume = $request->user()->resume;
         $html = $resume?->html
-            ?? ($resume ? $template->fromPlainText($resume->plainText()) : $template->render(ResumeTemplate::EXAMPLE));
+            ?? ($resume ? $template->fromPlainText($resume->plainText()) : $template->render(ResumeTemplate::example($request->user()->resume_model), $request->user()->resume_model));
 
         return view('resume.edit', ['html' => $html, 'isExample' => ! $resume, 'recommendations' => $resume?->recommendations ?? []]);
     }
@@ -71,7 +83,7 @@ class ResumeController extends Controller
             $result = $writer->structureImported($data['text']);
             RateLimiter::hit($key, 86400);
 
-            return response()->json(['html' => $template->render($result['data']), 'message' => 'Currículo importado e organizado no modelo. Revise os trechos em amarelo e salve.']);
+            return response()->json(['html' => $template->render($result['data'], $request->user()->resume_model), 'message' => 'Currículo importado e organizado no modelo. Revise os trechos em amarelo e salve.']);
         } catch (\RuntimeException $e) {
             return response()->json(['html' => $template->fromPlainText($data['text']), 'message' => $e->getMessage().' Importei o texto sem formatar.']);
         }

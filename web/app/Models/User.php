@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ResumeModel;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -21,6 +22,9 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
+
+    /** Igual ao padrão da coluna, para valer antes mesmo de recarregar do banco. */
+    protected $attributes = ['resume_model' => ResumeModel::Garimpo->value];
 
     /** LGPD: a IA grátis só recebe dados de quem autorizou. */
     public function hasAiConsent(): bool
@@ -78,6 +82,7 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
             'terms_accepted_at' => 'datetime',
             'ai_consent_at' => 'datetime',
             'is_admin' => 'boolean',
+            'resume_model' => ResumeModel::class,
         ];
     }
 }

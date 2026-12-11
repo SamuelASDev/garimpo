@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ResumeModel;
 use App\Models\JobPosting;
 use App\Models\Resume;
 use Illuminate\Support\Facades\Http;
@@ -23,7 +24,8 @@ class AiWriter
      "cursos":["Nome — Emissor — Mês/Ano"],"projetos":[{"nome":"","periodo":"","descricao":""}],
      "habilidades_tecnicas":[""],"idiomas":["Inglês (Intermediário)"],"outras_habilidades":"",
      "habilidades_interpessoais":[{"nome":"","descricao":""}]}
-    Regras: NUNCA invente experiências, empresas, datas, cursos ou tecnologias. No objetivo e nas habilidades,
+    Regras: NUNCA invente experiências, empresas, datas, cursos ou tecnologias, nem números, porcentagens ou
+    resultados ("aumentei em 30%", "monitorei a estabilidade") que não estão escritos no original. No objetivo e nas habilidades,
     cite SOMENTE tecnologias que já aparecem no currículo original (as que faltam vão em [[ADICIONE: ...]]).
     Quando faltar uma informação importante, escreva um aviso entre colchetes duplos, ex.:
     "[[ADICIONE: seu telefone]]" ou "[[ADICIONE: se você já usou Docker, cite um projeto]]".
@@ -42,34 +44,40 @@ class AiWriter
     }
 
     /** Prompt da adaptação (também entregue à IA do usuário pelo MCP). */
-    public function prompt(Resume $resume, JobPosting $job, array $match): string
+    public function prompt(Resume $resume, JobPosting $job, array $match, ?ResumeModel $model = null): string
     {
         $missing = implode(', ', $match['missing']) ?: 'nenhuma';
         $softMissing = implode(', ', $match['soft_missing'] ?? []) ?: 'nenhuma';
+        $model ??= $resume->user?->resume_model;
 
         return self::RULES.<<<TXT
 
 
         Adapte o currículo abaixo para a vaga. Destaque primeiro o que a pessoa já tem e que a vaga pede,
         usando os MESMOS termos da vaga (o ATS procura a palavra literal).
-        CARGO ALVO E OBJETIVO: reescreva SEMPRE para a área e o nível DESTA vaga, mesmo que o currículo original
+        CARGO ALVO: reescreva SEMPRE para a área e o nível DESTA vaga, mesmo que o currículo original
         mire outro cargo. Ex.: currículo de "Desenvolvedor Júnior" e vaga de suporte → "Analista de Suporte Júnior | Suporte Técnico";
         currículo de suporte e vaga de dados → "Analista de Dados Júnior | BI". Nunca mantenha o cargo antigo se a área mudou.
-        O objetivo deve parecer escrito pela própria pessoa, nunca por IA. NÃO cite o nome da empresa,
+        O texto deve parecer escrito pela própria pessoa, nunca por IA. NÃO cite o nome da empresa,
         o título exato da vaga nem expressões como "esta vaga" ou "nesta empresa".
         "cargo" = cargo e nível genéricos separados por " | " (ex.: "Desenvolvedor Júnior | Back-end PHP").
         Cargo alvo atual do currículo (troque se não for da área da vaga): {$this->currentTarget($resume)}.
-        "texto" = uma ou duas frases no estilo: "Busco oportunidade como [cargo] na área de [área], onde posso
-        aplicar e expandir meus conhecimentos em [habilidades que a pessoa já tem], contribuindo com resultados para a equipe."
+        {$this->objectiveRule($model)}
         Leia a vaga inteira e identifique TUDO o que ela pede, não só linguagens: atividades (ex.: montagem e
         manutenção de computadores, atendimento presencial), conhecimentos (hardware, redes locais, nobreak),
-        formação e requisitos. Pelo dicionário do site, faltam no currículo: {$missing}.
-        Para cada requisito importante da vaga que NÃO aparece no currículo, coloque um aviso [[ADICIONE: ...]]
-        no lugar certo (experiência, habilidades ou formação), em forma de orientação, ex.:
-        "[[ADICIONE: se você já montou ou fez manutenção de computadores, descreva onde e o que fazia]]".
+        formação, certificações, idioma e requisitos. Pelo dicionário do site, faltam no currículo: {$missing}.
+        Para cada requisito importante da vaga que NÃO aparece no currículo, coloque UM aviso [[ADICIONE: ...]]
+        em forma de orientação, no lugar ONDE a pessoa provavelmente usaria aquilo, e não tudo na lista de tecnologias:
+        - na experiência ou no projeto em que isso pode ter acontecido, como um item a mais em "atividades" (ou no fim
+          da "descricao" do projeto), citando o nome dele. Ex.: "[[ADICIONE: se no Projeto X você configurou servidor
+          Linux ou fez deploy, conte o que fazia]]";
+        - em "habilidades_tecnicas", só o nome curto do conhecimento (ex.: "[[ADICIONE: Linux, se você usa]]");
+        - formação, curso ou certificação pedidos → em "formacao" ou "cursos";
+        - idioma pedido (ex.: inglês) que não aparece ou está abaixo do nível → em "idiomas";
+        - experiência de tempo ou de área pedida → no {$this->summaryName($model)}, orientando a pessoa a citar onde já viu aquilo.
+        Espalhe os avisos pelas seções certas; um requisito não precisa aparecer em mais de um lugar.
         Não repita esses avisos em "recomendacoes" (lá vão só remover/ajustar/adicionar sobre o conteúdo).
-        Competências comportamentais pedidas e ainda não demonstradas: {$softMissing}. Se a pessoa já mostra isso
-        de alguma forma, destaque; senão, sugira em [[ADICIONE: ...]] um exemplo real que ela poderia contar.
+        {$this->softSkillRule($model, $softMissing)}
         Mantenha no JSON todo o conteúdo real da pessoa (ela decide o que tirar) e inclua também a chave
         "recomendacoes": {$this->recommendationRules('desta vaga', (int) ceil(mb_strlen($resume->plainText()) / 3000))}.
 
@@ -96,7 +104,52 @@ class AiWriter
     /** Cargo alvo que está hoje no currículo (para a IA saber o que trocar). */
     private function currentTarget(Resume $resume): string
     {
-        return preg_match('~Cargo alvo:\s*(.+)~iu', $resume->plainText(), $m) ? trim($m[1]) : 'não informado';
+        $text = $resume->plainText();
+        if (preg_match('~Cargo alvo:\s*(.+)~iu', $text, $m)) {
+            return trim($m[1]);
+        }
+
+        // Modelo clássico: o cargo fica no fim do resumo ("Busco uma vaga como Desenvolvedor Júnior.").
+        return preg_match('~(?:vaga|oportunidade|atuar|trabalhar)\s+(?:de|como)\s+([^.,;\n]{3,60})~iu', $text, $m) ? trim($m[1]) : 'não informado';
+    }
+
+    /** Como escrever "objetivo.texto" em cada modelo. */
+    private function objectiveRule(?ResumeModel $model): string
+    {
+        if ($model === ResumeModel::Classico) {
+            return <<<'TXT'
+            Este currículo usa o modelo CLÁSSICO: "objetivo.texto" vira o RESUMO PROFISSIONAL (o "cargo" não aparece
+            no documento, só ajuda a escrever o resumo). Escreva de 3 a 5 linhas em primeira pessoa, sem clichês:
+            formação, o que a pessoa já fez (estágio, empregos, projetos) com as tecnologias e atividades que ela JÁ tem
+            e que a vaga pede, o que está estudando, e feche com o cargo que busca (ex.: "Busco uma vaga como Analista de
+            Suporte Júnior."). Use SOMENTE fatos que já estão no currículo original: não diga que a pessoa fez, implementou
+            ou está estudando algo que não aparece nele (nem "monitoramento", "testes" ou "Linux" só porque a vaga pede).
+            O que a vaga pede e a pessoa talvez tenha vai num [[ADICIONE: ...]] curto no fim do resumo.
+            Nos projetos, "nome" pode trazer o papel ("Garimpo – Desenvolvedor"). O modelo clássico NÃO tem
+            soft skills: não preencha "habilidades_interpessoais" nem crie avisos sobre competências comportamentais.
+            TXT;
+        }
+
+        return <<<'TXT'
+        "objetivo.texto" = uma ou duas frases no estilo: "Busco oportunidade como [cargo] na área de [área], onde posso
+        aplicar e expandir meus conhecimentos em [habilidades que a pessoa já tem], contribuindo com resultados para a equipe."
+        TXT;
+    }
+
+    private function summaryName(?ResumeModel $model): string
+    {
+        return $model === ResumeModel::Classico ? 'resumo profissional ("objetivo.texto")' : 'objetivo ("objetivo.texto")';
+    }
+
+    /** Soft skills só existem no modelo Garimpo. */
+    private function softSkillRule(?ResumeModel $model, string $softMissing): string
+    {
+        if ($model === ResumeModel::Classico) {
+            return '';
+        }
+
+        return "Competências comportamentais pedidas e ainda não demonstradas: {$softMissing}. Se a pessoa já mostra isso\n"
+            .'de alguma forma, destaque; senão, sugira em [[ADICIONE: ...]] um exemplo real que ela poderia contar (em "habilidades_interpessoais", na "descricao" da competência).';
     }
 
     /**
@@ -126,17 +179,19 @@ class AiWriter
 
         return <<<TXT
         lista de até 10 itens {"tipo":"remover|adicionar|ajustar","trecho":"","novo":"","motivo":""}, os mais importantes primeiro.
-        Avalie CADA parte do currículo (cargo alvo, objetivo, experiências, atividades, cursos, projetos, habilidades técnicas,
+        Avalie CADA parte do currículo (cargo alvo, objetivo ou resumo profissional, experiências, atividades, cursos, projetos, habilidades técnicas,
         habilidades interpessoais) em relação ao que a vaga pede:
         - "ajustar" com "trecho" = texto EXATO que está hoje no currículo e "novo" = o texto reescrito, pronto para trocar.
-          Use para: cargo alvo ou objetivo que não batem com a área {$target} (obrigatório se não baterem);
+          Use para: cargo alvo, objetivo ou resumo profissional que não batem com a área {$target} (obrigatório se não baterem);
           atividade de outra área com algo aproveitável (ex.: dev indo para suporte → destacar atendimento a usuários,
-          resolução de problemas, Linux/redes); frase fraca que pode usar os termos da vaga. Nunca invente fatos no "novo".
+          resolução de problemas, Linux/redes); frase fraca que pode usar os termos da vaga. Nunca invente fatos no "novo"
+          e nunca troque o cargo, a empresa ou as datas de uma experiência real. "trecho" nunca é o nome de uma seção.
         - "remover": habilidade técnica, ferramenta, curso, projeto ou atividade que NÃO ajuda {$target}, nem como
           conhecimento transferível (ex.: Photoshop numa vaga de back-end; curso de violão numa vaga de suporte).
           Ajuda a deixar o currículo focado. "trecho" = texto EXATO do item. Não remova experiência profissional inteira:
           para ela, prefira "ajustar".
-        - "adicionar": palavra-chave ou informação que a vaga pede e a pessoa pode ter ("novo" vazio).
+        - "adicionar": palavra-chave, conhecimento, certificação ou idioma que a vaga pede e a pessoa pode ter ("novo" vazio);
+          em "trecho" diga o que e ONDE colocar, citando a experiência ou o projeto (ex.: "Linux: no estágio no LIADS, se você usou").
         "motivo" em uma frase curta citando o que a vaga pede.
         {$writing}{$onePage}
         TXT;
@@ -168,8 +223,8 @@ class AiWriter
         return <<<TXT
         Você é recrutador e especialista em ATS no Brasil. Compare o currículo com a vaga e responda SOMENTE com JSON:
         {"recomendacoes": [...]}, onde "recomendacoes" é uma {$rules}
-        Cargo alvo atual: {$this->currentTarget($draft)}. Se não for da área da vaga, a primeira sugestão é "ajustar" o cargo alvo
-        e a segunda, o objetivo. Não repita avisos [[ADICIONE: ...]] que já estão no currículo.
+        Cargo alvo atual: {$this->currentTarget($draft)}. Se não for da área da vaga, a primeira sugestão é "ajustar" o cargo alvo (no modelo clássico, a frase do
+        resumo profissional que diz o cargo buscado) e a segunda, o objetivo ou resumo. Não repita avisos [[ADICIONE: ...]] que já estão no currículo.
 
         === VAGA ===
         {$job->title}

@@ -41,7 +41,7 @@ async function pdfToText(file) {
 }
 
 export function registerResumeEditor(Alpine) {
-    Alpine.data('resumeEditor', ({ html, saveUrl, importUrl = null, wordUrl, pdfUrl, filename, match = null, placeholders = [], recommendations = [], assistantUrl = null, suggestUrl = null }) => {
+    Alpine.data('resumeEditor', ({ html, saveUrl, importUrl = null, wordUrl, pdfUrl, filename, model = null, match = null, placeholders = [], recommendations = [], assistantUrl = null, suggestUrl = null }) => {
         let editor = null; // fora do estado reativo do Alpine (o TipTap não funciona dentro de proxy)
 
         return {
@@ -134,7 +134,7 @@ export function registerResumeEditor(Alpine) {
             /** Baixa o currículo como arquivo (.pdf ou .docx) gerado no servidor. */
             download(url) {
                 const form = Object.assign(document.createElement('form'), { method: 'POST', action: url });
-                for (const [name, value] of Object.entries({ _token: csrf(), html: editor.getHTML(), filename })) {
+                for (const [name, value] of Object.entries({ _token: csrf(), html: editor.getHTML(), filename, model: model ?? '' })) {
                     form.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value }));
                 }
                 document.body.append(form);
@@ -159,7 +159,9 @@ export function registerResumeEditor(Alpine) {
                 const content = page?.querySelector('.ProseMirror');
                 if (!content) return;
                 const mm = page.offsetWidth / 210; // a folha tem 210mm de largura (menor no celular: escala junto)
-                const usable = (297 - 32) * mm;    // altura útil: A4 menos as margens de cima e de baixo
+                const style = getComputedStyle(page);
+                // altura útil: A4 menos as margens de cima e de baixo (cada modelo tem a sua)
+                const usable = 297 * mm - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
                 this.pages = Math.max(1, Math.ceil((content.scrollHeight - 2) / usable));
             },
 

@@ -34,7 +34,7 @@ class ResumeVariantController extends Controller
         $html = match (true) {
             $data['base'] === 'principal' && $main?->html !== null => $main->html,
             $data['base'] === 'principal' && $main !== null => $template->fromPlainText($main->plainText()),
-            default => $template->render(ResumeTemplate::EXAMPLE),
+            default => $template->render(ResumeTemplate::example($user->resume_model), $user->resume_model),
         };
 
         $variant = $user->resumeVariants()->create([
@@ -42,6 +42,7 @@ class ResumeVariantController extends Controller
             'category' => $data['category'] ?? null,
             'description' => $data['description'] ?? null,
             'html' => $html,
+            'resume_model' => $user->resume_model, // fica no modelo de agora, mesmo se a pessoa trocar depois
         ]);
 
         return redirect()->route('variants.edit', $variant)->with('status', 'Variação criada. Ajuste o que quiser: o currículo principal não muda.');

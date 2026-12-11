@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Models\JobAlert;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
@@ -9,6 +10,7 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Mail\Mailables\Headers;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\URL;
 
 /**
@@ -19,7 +21,7 @@ class JobAlertDigest extends Mailable
     use Queueable, SerializesModels;
 
     /**
-     * @param  list<array{alert: \App\Models\JobAlert, jobs: \Illuminate\Support\Collection, total: int}>  $sections
+     * @param  list<array{alert: JobAlert, jobs: Collection, total: int}>  $sections
      */
     public function __construct(public User $user, public array $sections) {}
 

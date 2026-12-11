@@ -1,5 +1,5 @@
 @props(['config'])
-{{-- Editor de currículo estilo Word. $config: html, saveUrl, importUrl?, wordUrl, filename, match?, placeholders?, recommendations? --}}
+{{-- Editor de currículo estilo Word. $config: html, model (ResumeModel), saveUrl, importUrl?, wordUrl, filename, match?, placeholders?, recommendations? --}}
 <div data-resume-editor x-data="resumeEditor(@js($config))" class="grid lg:grid-cols-[1fr_320px] gap-6 items-start">
     <div class="min-w-0">
         <div class="sticky top-0 z-10 bg-gray-100/95 backdrop-blur py-2 print:hidden">
@@ -57,7 +57,7 @@
 
         <div class="mt-3 overflow-x-auto">
             <div class="relative mx-auto max-w-[210mm]">
-                <div class="resume-page" x-ref="page" :style="`--pages: ${pages}`"></div>
+                <div class="resume-page {{ ($config['model'] ?? null) === \App\Enums\ResumeModel::Classico ? 'resume-classico' : '' }}" x-ref="page" :style="`--pages: ${pages}`"></div>
                 {{-- Onde termina cada folha A4 --}}
                 <template x-for="n in pages - 1" :key="n">
                     <div class="resume-page-break" :style="`top: calc(${n} * 297mm * var(--page-scale, 1))`">

@@ -65,7 +65,7 @@ class ResumeAssistantController extends Controller
             return response()->json(['message' => $e->getMessage()], 503);
         }
 
-        $resume->update(['recommendations' => ResumeTemplate::recommendations($result['data']['recomendacoes'] ?? [])]);
+        $resume->update(['recommendations' => ResumeTemplate::recommendations($result['data']['recomendacoes'] ?? [], $resume->html)]);
 
         return response()->json(['recommendations' => $resume->recommendations]);
     }
@@ -88,7 +88,7 @@ class ResumeAssistantController extends Controller
             return response()->json(['message' => $e->getMessage()], 503);
         }
 
-        $tailoring->update(['recommendations' => ResumeTemplate::recommendations($result['data']['recomendacoes'] ?? [])]);
+        $tailoring->update(['recommendations' => ResumeTemplate::recommendations($result['data']['recomendacoes'] ?? [], $tailoring->content)]);
 
         return response()->json(['recommendations' => $tailoring->recommendations]);
     }
@@ -133,7 +133,7 @@ class ResumeAssistantController extends Controller
             return response()->json(['message' => $e->getMessage()], 503);
         }
 
-        $variant->update(['recommendations' => ResumeTemplate::recommendations($result['data']['recomendacoes'] ?? [])]);
+        $variant->update(['recommendations' => ResumeTemplate::recommendations($result['data']['recomendacoes'] ?? [], $variant->html)]);
 
         return response()->json(['recommendations' => $variant->recommendations]);
     }

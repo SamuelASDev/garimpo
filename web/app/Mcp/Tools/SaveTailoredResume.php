@@ -30,7 +30,8 @@ class SaveTailoredResume extends Tool
         ResumeTailoring::updateOrCreate(
             ['user_id' => $request->user()->id, 'job_posting_id' => $job->id],
             [
-                'content' => ResumeTemplate::withHeaderFrom($template->render($input['data']), $request->user()->resume?->html),
+                'content' => ResumeTemplate::withHeaderFrom($template->render($input['data'], $request->user()->resume_model), $request->user()->resume?->html),
+                'resume_model' => $request->user()->resume_model,
                 'generated_by' => 'mcp',
                 'recommendations' => ResumeTemplate::recommendations($input['data']['recomendacoes'] ?? []),
             ],

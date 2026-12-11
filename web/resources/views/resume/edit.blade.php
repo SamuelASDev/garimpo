@@ -11,6 +11,7 @@
         <div class="mt-4">
             <x-resume-editor :config="[
                 'html' => $html,
+                'model' => auth()->user()->resume_model,
                 'saveUrl' => route('resume.update'),
                 'importUrl' => route('resume.import'),
                 'wordUrl' => route('export.word'),

@@ -74,9 +74,9 @@ class JobController extends Controller
             }
             $result = $writer->tailor($user->resume, $job, $matcher->match($user->resume, $job));
             RateLimiter::hit($key, 86400);
-            $html = ResumeTemplate::withHeaderFrom($template->render($result['data']), $user->resume->html);
+            $html = ResumeTemplate::withHeaderFrom($template->render($result['data'], $user->resume_model), $user->resume->html);
             $provider = $result['provider'];
-            $recommendations = ResumeTemplate::recommendations($result['data']['recomendacoes'] ?? []);
+            $recommendations = ResumeTemplate::recommendations($result['data']['recomendacoes'] ?? [], $html);
         } catch (\RuntimeException $e) {
             $html = $user->resume->html ?? $template->fromPlainText($user->resume->plainText());
             $provider = 'copia';
@@ -86,7 +86,7 @@ class JobController extends Controller
 
         ResumeTailoring::updateOrCreate(
             ['user_id' => $user->id, 'job_posting_id' => $job->id],
-            ['content' => $html, 'generated_by' => $provider, 'recommendations' => $recommendations],
+            ['content' => $html, 'resume_model' => $user->resume_model, 'generated_by' => $provider, 'recommendations' => $recommendations],
         );
 
         return redirect()->route('jobs.resume', $job)->with('error', $notice);
@@ -102,7 +102,7 @@ class JobController extends Controller
         return view('jobs.resume', [
             'job' => $job,
             'tailoring' => $tailoring,
-            'match' => $matcher->match($draft, $job),
+            'match' => $matcher->match($draft, $job, $tailoring->resume_model),
             'placeholders' => ResumeTemplate::placeholders($tailoring->content),
         ]);
     }
@@ -117,7 +117,7 @@ class JobController extends Controller
 
         return response()->json([
             'message' => 'Currículo salvo!',
-            'match' => $matcher->match(new Resume(['html' => $data['html']]), $job),
+            'match' => $matcher->match(new Resume(['html' => $data['html']]), $job, $tailoring->resume_model),
             'placeholders' => ResumeTemplate::placeholders($data['html']),
         ]);
     }

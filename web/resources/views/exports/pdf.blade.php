@@ -13,6 +13,17 @@
         li p { margin: 0 0 1pt; }
         em { color: #4b5563; }
         mark { background: none; } /* pendências não saem destacadas no PDF final */
+        @if (($model ?? null) === \App\Enums\ResumeModel::Classico)
+        /* Modelo clássico: preto e branco, serifada, tudo à esquerda */
+        @page { margin: 20mm 22mm; }
+        body { font-family: Times, 'Times New Roman', serif; font-size: 11pt; line-height: 1.3; color: #000; }
+        h1 { font-size: 12pt; }
+        h2 { font-size: 12pt; color: #000; border-bottom: 0; padding-bottom: 0; margin: 10pt 0 4pt; }
+        ul, ol { padding-left: 28pt; }
+        p { text-align: justify; }
+        h1 + p { text-align: left; }
+        em { color: #000; font-style: normal; }
+        @endif
     </style>
 </head>
 <body>{!! $html !!}</body>

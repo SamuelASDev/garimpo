@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\ResumeModel;
+
 /**
  * Monta o HTML do currículo (modelo ATS de uma coluna) a partir de dados estruturados.
  * O HTML usa só elementos que o editor entende: h1, h2, p, ul/li, strong, em, mark.
@@ -32,9 +34,37 @@ class ResumeTemplate
         ],
     ];
 
-    /** @param  array<string, mixed>  $d */
-    public function render(array $d): string
+    /** Modelo em branco do clássico: mesmas chaves, textos de exemplo próprios. */
+    public const EXAMPLE_CLASSIC = [
+        'nome' => 'Seu Nome Completo',
+        'contato' => 'seuemail@email.com | (00) 00000-0000 | Sua Cidade-UF',
+        'links' => 'linkedin.com/in/seuperfil | github.com/seuusuario ou portfólio',
+        'objetivo' => ['texto' => 'Em 3 a 5 linhas, conte sua formação, o que já fez na área (estágio, projetos, cursos) e as tecnologias que usa. Termine com a vaga que procura, ex.: "Quero atuar como Desenvolvedor(a) Júnior, colocando em prática o que aprendi e crescendo com o time."'],
+        'formacao' => [['curso' => 'Nome do curso (ex.: Tecnólogo em Análise e Desenvolvimento de Sistemas)', 'instituicao' => 'Instituição', 'periodo' => 'Mês/Ano – Mês/Ano ou previsão de término']],
+        'habilidades_tecnicas' => ['Linguagem', 'Framework', 'Banco de dados', 'Git', 'Nuvem', '(outras ferramentas)'],
+        'experiencias' => [['empresa' => 'Empresa onde trabalhou', 'cargo' => 'Seu cargo', 'periodo' => 'Mês/Ano – Mês/Ano', 'atividades' => [
+            'Comece com um verbo no passado e diga o que entregou (ex.: Desenvolvi, Automatizei, Atendi).',
+            'Mostre um resultado, com número quando tiver (tempo economizado, chamados resolvidos, usuários atendidos).',
+            'Cite as ferramentas e tecnologias que usava no dia a dia.',
+        ]]],
+        'projetos' => [['nome' => 'Nome do projeto – seu papel', 'periodo' => 'Mês/Ano', 'descricao' => 'O que o projeto faz, com quais tecnologias e onde ver (link do GitHub ou do site).']],
+        'cursos' => ['Instituição – Nome do curso ou certificação – Ano – carga horária'],
+        'idiomas' => ['Português – Nativo', 'Inglês – seu nível'],
+    ];
+
+    /** Modelo em branco de cada modelo. @return array<string, mixed> */
+    public static function example(ResumeModel $model): array
     {
+        return $model === ResumeModel::Classico ? self::EXAMPLE_CLASSIC : self::EXAMPLE;
+    }
+
+    /** @param  array<string, mixed>  $d */
+    public function render(array $d, ResumeModel $model = ResumeModel::Garimpo): string
+    {
+        if ($model === ResumeModel::Classico) {
+            return $this->renderClassic($d);
+        }
+
         $h = [];
         $h[] = '<h1 style="text-align: center">'.$this->e($d['nome'] ?? '').'</h1>';
         $h[] = '<p style="text-align: center">'.$this->e($d['contato'] ?? '').'</p>';
@@ -85,6 +115,50 @@ class ResumeTemplate
         return implode("\n", $h);
     }
 
+    /**
+     * Modelo clássico (o que recrutadores costumam indicar): nome e contato à esquerda, resumo profissional,
+     * formação, competências em uma linha, experiências e projetos com tópicos, certificados e idiomas.
+     *
+     * @param  array<string, mixed>  $d
+     */
+    private function renderClassic(array $d): string
+    {
+        $h = ['<h1>'.$this->e($d['nome'] ?? '').'</h1>'];
+        $contact = implode(' | ', array_filter([$d['contato'] ?? '', $d['links'] ?? ''], fn ($v) => is_string($v) && trim($v) !== ''));
+        $h[] = '<p>'.$this->e($contact).'</p>';
+
+        if (! empty($d['objetivo']['texto'])) {
+            $h[] = '<h2>Resumo profissional</h2><p>'.$this->e($d['objetivo']['texto']).'</p>';
+        }
+
+        $line = fn (array $parts, ?string $period): string => '<p>'.$this->e(implode(' – ', array_filter($parts, fn ($p) => is_string($p) && trim($p) !== '')))
+            .(empty($period) ? '' : ' | '.$this->e($period)).'</p>';
+
+        $this->section($h, 'Formação acadêmica', $d['formacao'] ?? [], fn (array $f): string => $line([$f['curso'] ?? '', $f['instituicao'] ?? ''], $f['periodo'] ?? null));
+
+        if (! empty($d['habilidades_tecnicas'])) {
+            $h[] = '<h2>Competências técnicas</h2><p>'.implode(' | ', array_map($this->e(...), $d['habilidades_tecnicas'])).'</p>';
+        }
+
+        $this->section($h, 'Experiências profissionais', $d['experiencias'] ?? [], fn (array $x): string => $line([$x['empresa'] ?? '', $x['cargo'] ?? ''], $x['periodo'] ?? null)
+            .$this->list($x['atividades'] ?? []));
+
+        $this->section($h, 'Projetos', $d['projetos'] ?? [], fn (array $p): string => $line([$p['nome'] ?? ''], $p['periodo'] ?? null)
+            .$this->list([$p['descricao'] ?? '']));
+
+        if (! empty($d['cursos'])) {
+            $h[] = '<h2>Licenças e certificados</h2>'.implode('', array_map(fn ($c) => '<p>'.$this->e($c).'</p>', array_filter($d['cursos'], 'is_string')));
+        }
+        if (! empty($d['idiomas'])) {
+            $h[] = '<h2>Idiomas</h2><p>'.implode(' | ', array_map($this->e(...), $d['idiomas'])).'</p>';
+        }
+        if (! empty($d['outras_habilidades'])) {
+            $h[] = '<h2>Outras habilidades</h2><p>'.$this->e($d['outras_habilidades']).'</p>';
+        }
+
+        return implode("\n", $h);
+    }
+
     /** Texto simples (ex.: PDF sem IA disponível) vira parágrafos no editor. */
     public function fromPlainText(string $text): string
     {
@@ -98,8 +172,11 @@ class ResumeTemplate
      *
      * @return list<array{tipo: string, trecho: string, motivo: string}>
      */
-    public static function recommendations(mixed $items): array
+    public static function recommendations(mixed $items, ?string $html = null): array
     {
+        $plain = fn (string $text): string => mb_strtolower(preg_replace('~\s+~u', ' ', trim(html_entity_decode(strip_tags(str_replace('<', ' <', $text))))));
+        $document = $html !== null ? $plain(preg_replace('~<h2\b.*?<\/h2>~is', ' ', $html)) : null; // títulos de seção não contam como trecho
+
         return collect(is_array($items) ? $items : [])
             ->filter(fn ($r) => is_array($r) && is_string($r['trecho'] ?? null) && trim($r['trecho']) !== '')
             ->reject(fn (array $r) => str_contains($r['trecho'], '[[')) // repete um aviso amarelo que já está no documento
@@ -109,6 +186,11 @@ class ResumeTemplate
                 'motivo' => mb_substr((string) ($r['motivo'] ?? ''), 0, 300),
                 'novo' => is_string($r['novo'] ?? null) && trim($r['novo']) !== '' && ! str_contains($r['novo'], '[[') ? mb_substr(trim($r['novo']), 0, 600) : null,
             ])
+            // Com o documento em mãos: "ajustar" e "remover" só valem para um trecho que existe nele
+            // (a IA às vezes manda o nome da seção, ex.: "Habilidades técnicas"), e "ajustar" precisa mudar algo.
+            ->filter(fn (array $r): bool => $document === null || $r['tipo'] === 'adicionar'
+                || (str_contains($document, $plain($r['trecho'])) && ($r['tipo'] === 'remover' || $r['novo'] !== null && $plain($r['novo']) !== $plain($r['trecho']))))
+            ->unique(fn (array $r): string => $r['tipo'].'|'.mb_strtolower($r['trecho']))
             ->take(10)->values()->all();
     }
 
@@ -170,6 +252,10 @@ class ResumeTemplate
                 ? preg_replace('~</p>$~i', ' | '.$notices.'</p>', $fixed[$i])
                 : '<p style="text-align: center">'.$notices.'</p>';
         }
+
+        // O alinhamento segue o modelo do documento novo (centralizado no Garimpo, à esquerda no clássico).
+        $opening = preg_match('~^<p\b[^>]*>~i', $mine[0], $o) ? $o[0] : '<p>';
+        $fixed = array_map(fn (string $line): string => preg_replace('~^<p\b[^>]*>~i', $opening, $line), $fixed);
 
         $header = preg_match('~</h1>(.*?)(?=<h2|$)~is', $html, $m) ? $m[1] : '';
         $rest = trim(str_replace($mine, '', $header)); // o que não for parágrafo de contato fica onde estava
@@ -249,6 +335,6 @@ class ResumeTemplate
     {
         $text = e(is_scalar($value) ? (string) $value : '');
 
-        return preg_replace('~\[\[(.+?)\]\]~s', '<mark>$1</mark>', $text);
+        return preg_replace('~\[\[(.+?)\]+~s', '<mark>$1</mark>', $text); // aceita o aviso mal fechado pela IA (] ou ]]])
     }
 }

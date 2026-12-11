@@ -54,7 +54,7 @@ class ResumeEditorTest extends TestCase
             'nome' => 'Fulano',
             'habilidades_tecnicas' => ['PHP', 'MySQL', '[[ADICIONE: Laravel, se você já usou]]'],
             'cursos' => ['Curso de violão'],
-            'recomendacoes' => [['tipo' => 'remover', 'trecho' => 'Curso de violão', 'motivo' => 'Não tem relação com a vaga'], ['tipo' => 'invalido', 'trecho' => 'x']],
+            'recomendacoes' => [['tipo' => 'remover', 'trecho' => 'Curso de violão', 'motivo' => 'Não tem relação com a vaga'], ['tipo' => 'invalido', 'trecho' => 'Curso de violão', 'novo' => 'Curso de violão básico'], ['tipo' => 'ajustar', 'trecho' => 'Habilidades técnicas', 'novo' => 'Linux']],
         ]);
 
         $this->actingAs($user)->post(route('jobs.tailor', $job))->assertRedirect(route('jobs.resume', $job));

@@ -17,6 +17,7 @@
         <div class="mt-4">
             <x-resume-editor :config="[
                 'html' => $tailoring->content,
+                'model' => $tailoring->resume_model,
                 'saveUrl' => route('jobs.resume.update', $job),
                 'wordUrl' => route('export.word'),
                 'pdfUrl' => route('export.pdf'),

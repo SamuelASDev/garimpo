@@ -33,6 +33,7 @@ Route::get('/alertas/parar/{user}', [JobAlertController::class, 'unsubscribe'])-
 Route::middleware('auth')->group(function () {
     Route::redirect('/dashboard', '/curriculos')->name('dashboard');
     Route::get('/curriculos', [ResumeController::class, 'index'])->name('resumes.index');
+    Route::patch('/curriculos/modelo', [ResumeController::class, 'model'])->name('resumes.model');
     Route::post('/curriculo/assistente', [ResumeAssistantController::class, 'chat'])->middleware('throttle:20,1')->name('resume.assistant');
     Route::post('/curriculo/sugestoes', [ResumeAssistantController::class, 'suggestions'])->middleware('throttle:10,1')->name('resume.suggestions');
     Route::get('/curriculo', [ResumeController::class, 'edit'])->name('resume.edit');

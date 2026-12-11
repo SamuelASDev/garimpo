@@ -24,8 +24,8 @@ class SaveVariant extends Tool
             'data.nome' => ['required', 'string'],
         ]);
         $user = $request->user();
-        $html = ResumeTemplate::withHeaderFrom($template->render($request->get('data')), $user->resume?->html);
-        $details = ['name' => $input['name'], 'category' => $input['category'] ?? null, 'description' => $input['description'] ?? null, 'html' => $html];
+        $html = ResumeTemplate::withHeaderFrom($template->render($request->get('data'), $user->resume_model), $user->resume?->html);
+        $details = ['name' => $input['name'], 'category' => $input['category'] ?? null, 'description' => $input['description'] ?? null, 'html' => $html, 'resume_model' => $user->resume_model];
 
         if ($input['variant_id'] ?? null) {
             $variant = $user->resumeVariants()->find($input['variant_id']);

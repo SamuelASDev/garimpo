@@ -29,7 +29,7 @@ class ResumeAssistantTest extends TestCase
         $user = User::factory()->create();
         $user->resume()->create(['html' => '<h1>Fulano</h1><p>PHP</p>']);
         $job = JobPosting::create(['source' => 'gupy', 'url' => 'https://x.test/1', 'fingerprint' => 'a', 'title' => 'Dev PHP Pleno', 'company' => 'Acme', 'techs' => ['PHP', 'Docker']]);
-        ResumeTailoring::create(['user_id' => $user->id, 'job_posting_id' => $job->id, 'content' => '<p>PHP <mark>ADICIONE: Docker</mark></p>', 'generated_by' => 'groq']);
+        ResumeTailoring::create(['user_id' => $user->id, 'job_posting_id' => $job->id, 'content' => '<p>Cargo alvo: Desenvolvedor Júnior</p><p>PHP, Photoshop <mark>ADICIONE: Docker</mark></p>', 'generated_by' => 'groq']);
 
         return [$user, $job];
     }
@@ -123,10 +123,13 @@ class ResumeAssistantTest extends TestCase
     public function test_suggestions_are_saved_on_main_resume(): void
     {
         [$user] = $this->userWithTailoring();
-        $this->fakeAi(['recomendacoes' => [['tipo' => 'ajustar', 'trecho' => 'Quantifique resultados', 'motivo' => 'Recrutadores valorizam números']]]);
+        $this->fakeAi(['recomendacoes' => [
+            ['tipo' => 'ajustar', 'trecho' => 'PHP', 'novo' => 'PHP 8 com Laravel', 'motivo' => 'Recrutadores valorizam detalhes'],
+            ['tipo' => 'ajustar', 'trecho' => 'Habilidades técnicas', 'novo' => 'Linux', 'motivo' => 'nome de seção, não existe no texto'],
+        ]]);
 
         $this->actingAs($user)->postJson(route('resume.suggestions'))->assertOk()->assertJsonPath('recommendations.0.tipo', 'ajustar');
-        $this->assertSame('Quantifique resultados', $user->fresh()->resume->recommendations[0]['trecho']);
+        $this->assertSame(['PHP'], array_column($user->fresh()->resume->recommendations, 'trecho'));
     }
 
     public function test_deleting_job_resume_keeps_main_resume(): void

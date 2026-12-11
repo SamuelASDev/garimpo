@@ -27,6 +27,21 @@
             </div>
         </a>
 
+        {{-- Modelo do currículo: mesmos dados, montagem e visual diferentes --}}
+        <form method="POST" action="{{ route('resumes.model') }}" class="mt-4 bg-white rounded-xl border border-gray-200 p-4 text-sm" x-data @change="$el.submit()">
+            @csrf @method('PATCH')
+            <p class="font-semibold text-gray-900">Modelo do currículo</p>
+            <div class="mt-2 grid sm:grid-cols-2 gap-2">
+                @foreach (\App\Enums\ResumeModel::cases() as $model)
+                    <label class="flex gap-2 rounded-lg border p-3 cursor-pointer {{ auth()->user()->resume_model === $model ? 'border-emerald-500 bg-emerald-50' : 'border-gray-200 hover:border-gray-300' }}">
+                        <input type="radio" name="resume_model" value="{{ $model->value }}" @checked(auth()->user()->resume_model === $model) class="mt-0.5 text-emerald-600">
+                        <span><span class="font-medium text-gray-900">{{ $model->label() }}</span><br><span class="text-xs text-gray-500">{{ $model->description() }}</span></span>
+                    </label>
+                @endforeach
+            </div>
+            <p class="mt-2 text-xs text-gray-500">Vale para o seu currículo principal e para os próximos currículos que você criar (variações, currículos por vaga, importar PDF, MCP). Os que já existem continuam no modelo em que foram feitos.</p>
+        </form>
+
         @if (session('error'))
             <div class="mt-4 p-3 rounded-lg bg-amber-50 text-amber-800 text-sm">{{ session('error') }}</div>
         @endif
@@ -80,7 +95,7 @@
                             @if ($variant->category)
                                 <span class="inline-block px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-xs border border-indigo-200">{{ $variant->category }}</span>
                             @endif
-                            <span class="block mt-1 font-medium text-gray-900 truncate">{{ $variant->name }}</span>
+                            <span class="block mt-1 font-medium text-gray-900 truncate">{{ $variant->name }}@if ($variant->resume_model === \App\Enums\ResumeModel::Classico) <span class="text-xs font-normal text-gray-400">· {{ $variant->resume_model->label() }}</span>@endif</span>
                             @if ($variant->description)
                                 <span class="block text-sm text-gray-500 line-clamp-2">{{ $variant->description }}</span>
                             @endif
@@ -119,7 +134,7 @@
                             <span class="block font-medium text-gray-900 truncate">{{ $item['job']->title }}</span>
                             <span class="block text-sm text-gray-500 truncate">{{ $item['job']->company ?? 'Empresa não informada' }}</span>
                             <span class="block mt-1 text-xs text-gray-400">
-                                {{ $item['tailoring']->updated_at->diffForHumans() }}
+                                {{ $item['tailoring']->updated_at->diffForHumans() }}@if ($item['tailoring']->resume_model === \App\Enums\ResumeModel::Classico) · {{ $item['tailoring']->resume_model->label() }} @endif
                                 @if ($item['pending']) · 🖍 {{ $item['pending'] }} para completar @endif
                             </span>
                         </span>

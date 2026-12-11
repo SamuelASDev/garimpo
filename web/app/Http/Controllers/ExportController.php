@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ResumeModel;
 use App\Services\ResumeTemplate;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -24,10 +25,11 @@ class ExportController extends Controller
 
         $options = new Options;
         $options->setIsRemoteEnabled(false); // nunca busca arquivos externos a partir do HTML do usuário
-        $options->setDefaultFont('Helvetica');
+        $model = $this->resumeModel($request);
+        $options->setDefaultFont($model === ResumeModel::Classico ? 'Times' : 'Helvetica');
 
         $pdf = new Dompdf($options);
-        $pdf->loadHtml(view('exports.pdf', ['html' => $data['html']])->render(), 'UTF-8');
+        $pdf->loadHtml(view('exports.pdf', ['html' => $data['html'], 'model' => $model])->render(), 'UTF-8');
         $pdf->setPaper('A4');
         $pdf->render();
 
@@ -42,13 +44,14 @@ class ExportController extends Controller
         $data = $this->validated($request);
 
         $word = new PhpWord;
-        $word->setDefaultFontName('Arial');
-        $word->setDefaultFontSize(10);
+        $classic = $this->resumeModel($request) === ResumeModel::Classico;
+        $word->setDefaultFontName($classic ? 'Times New Roman' : 'Arial');
+        $word->setDefaultFontSize($classic ? 11 : 10);
         $section = $word->addSection(['marginTop' => 700, 'marginBottom' => 700, 'marginLeft' => 900, 'marginRight' => 900]);
 
-        // Mesmo visual do editor: nome grande, títulos de seção azuis, pendências em amarelo.
-        $html = $this->withStyle($this->toXhtml($data['html']), 'h1', 'font-size:20pt;font-weight:bold');
-        $html = $this->withStyle($html, 'h2', 'font-size:11pt;font-weight:bold;color:#1f5f8b;margin-top:10pt', 'p');
+        // Mesmo visual do editor: no Garimpo, nome grande e seções em azul; no clássico, tudo preto. Pendências em amarelo.
+        $html = $this->withStyle($this->toXhtml($data['html']), 'h1', $classic ? 'font-size:12pt;font-weight:bold' : 'font-size:20pt;font-weight:bold');
+        $html = $this->withStyle($html, 'h2', $classic ? 'font-size:12pt;font-weight:bold;margin-top:10pt' : 'font-size:11pt;font-weight:bold;color:#1f5f8b;margin-top:10pt', 'p');
         $html = $this->withStyle($html, 'mark', 'background-color:yellow', 'span');
         Html::addHtml($section, $html, false, false);
 
@@ -93,6 +96,12 @@ class ExportController extends Controller
         }, $html);
 
         return preg_replace("~</{$tag}>~i", "</{$newTag}>", $html);
+    }
+
+    /** O editor manda o modelo do documento (variação e currículo por vaga guardam o seu); sem ele, vale o da conta. */
+    private function resumeModel(Request $request): ResumeModel
+    {
+        return ResumeModel::tryFrom((string) $request->input('model')) ?? $request->user()?->resume_model ?? ResumeModel::Garimpo;
     }
 
     /** @return array{html: string, filename?: ?string} */

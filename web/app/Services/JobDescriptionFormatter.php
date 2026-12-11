@@ -84,7 +84,7 @@ class JobDescriptionFormatter
     {
         $md = [];
         foreach (explode("\n", self::normalize($text)) as $line) {
-            $plain = trim($line, " *#");
+            $plain = trim($line, ' *#');
             if ($line === '') {
                 $md[] = '';
             } elseif (preg_match('~^#{1,6}\s+(.+)$~u', $line, $m) || self::isSection($plain)) {

@@ -16,6 +16,7 @@
         <div class="mt-4">
             <x-resume-editor :config="[
                 'html' => $variant->html,
+                'model' => $variant->resume_model,
                 'saveUrl' => route('variants.update', $variant),
                 'wordUrl' => route('export.word'),
                 'pdfUrl' => route('export.pdf'),
